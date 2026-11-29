@@ -1,0 +1,38 @@
+name: Prime Video Analytics CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  catalogue-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile Python
+        run: python -m compileall -q src app.py
+      - name: Generate synthetic catalogue
+        run: python src/generate_catalogue.py --rows 500 --output data/processed/catalogue.csv --seed 17
+      - name: Run catalogue analysis
+        run: python src/analyze_catalogue.py --input data/processed/catalogue.csv --output-dir outputs
+      - name: Verify outputs
+        run: |
+          test -s data/processed/catalogue.csv
+          test -s outputs/type_genre.csv
+          test -s outputs/release_year.csv
+          test -s outputs/language.csv
+          test -s outputs/data_quality.csv
+      - name: Check Streamlit app imports
+        run: python -c "import app"
