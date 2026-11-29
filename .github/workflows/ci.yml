@@ -23,10 +23,23 @@ jobs:
           pip install -r requirements.txt
       - name: Compile Python
         run: python -m compileall -q src app.py
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
       - name: Generate synthetic catalogue
         run: python src/generate_catalogue.py --rows 500 --output data/processed/catalogue.csv --seed 17
       - name: Run catalogue analysis
         run: python src/analyze_catalogue.py --input data/processed/catalogue.csv --output-dir outputs
+      - name: Verify missing language values are preserved in quality report
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          q = pd.read_csv("outputs/data_quality.csv").set_index("column")
+          language = pd.read_csv("outputs/language.csv").set_index("language")
+          assert int(q.loc["language", "missing_count"]) == 16
+          assert int(language.loc["Unknown", "title_count"]) == 16
+          assert int(language["title_count"].sum()) == 500
+          print("Missingness report correctly preserves 16 original null language values.")
+          PY
       - name: Verify outputs
         run: |
           test -s data/processed/catalogue.csv
@@ -34,6 +47,7 @@ jobs:
           test -s outputs/release_year.csv
           test -s outputs/language.csv
           test -s outputs/data_quality.csv
+          test -s outputs/summary.csv
       - name: Check Streamlit app imports
         run: python -c "import app"
       - name: Upload generated dataset and analysis outputs
